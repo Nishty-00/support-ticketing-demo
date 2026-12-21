@@ -1,11 +1,14 @@
 from ticketing.audit import audit_trail
 from ticketing.models import Priority
 from ticketing.reports import (
+    TagUsage,
     agent_workload,
     open_tickets_by_priority,
     sla_breaches,
+    tag_usage,
     unassigned_tickets,
 )
+from ticketing.tags import add_tag
 from ticketing.tickets import (
     assign_ticket,
     close_ticket,
@@ -78,3 +81,32 @@ def test_unassigned_tickets_highest_priority_first(store, clock, org):
     assigned = make(store, clock, org, "high")
     assign_ticket(store, clock, assigned.id, org.agent.id)
     assert unassigned_tickets(store) == [urgent, low]
+
+
+def test_tag_usage_empty_store(store):
+    assert tag_usage(store) == []
+
+
+def test_tag_usage_counts_active_and_total(store, clock, org):
+    first = make(store, clock, org, "normal")
+    second = make(store, clock, org, "high")
+    third = make(store, clock, org, "low")
+    for ticket in (first, second, third):
+        add_tag(store, clock, ticket.id, "billing")
+    add_tag(store, clock, first.id, "vip")
+    add_tag(store, clock, third.id, "vip")
+    add_tag(store, clock, second.id, "api")
+    close_ticket(store, clock, third.id)
+    assert tag_usage(store) == [
+        TagUsage("billing", active=2, total=3),
+        TagUsage("vip", active=1, total=2),
+        TagUsage("api", active=1, total=1),
+    ]
+
+
+def test_tag_usage_breaks_ties_alphabetically_and_limits(store, clock, org):
+    ticket = make(store, clock, org, "normal")
+    for tag in ("zeta", "alpha", "mid"):
+        add_tag(store, clock, ticket.id, tag)
+    assert [row.tag for row in tag_usage(store)] == ["alpha", "mid", "zeta"]
+    assert [row.tag for row in tag_usage(store, limit=2)] == ["alpha", "mid"]

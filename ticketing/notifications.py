@@ -70,6 +70,20 @@ def sla_warning(ticket: Ticket, agent: Agent, now: datetime) -> Notification:
     )
 
 
+def escalation_notice(ticket: Ticket, lead: Agent, now: datetime) -> Notification:
+    """Tell a team ``lead`` that ``ticket`` was escalated to them."""
+    overdue = int(-time_remaining(ticket, now).total_seconds() // 60)
+    return Notification(
+        recipient=lead.email,
+        subject=f"Escalated: {_ticket_ref(ticket)}",
+        body=(
+            f"Hi {lead.name},\n\n"
+            f"Ticket {_ticket_ref(ticket)} has been escalated to you because it "
+            f"has had no first response for {overdue} minute(s) past its deadline."
+        ),
+    )
+
+
 def daily_digest(agent: Agent, tickets: Sequence[Ticket]) -> Notification:
     """Summarise the tickets currently assigned to ``agent``."""
     if tickets:

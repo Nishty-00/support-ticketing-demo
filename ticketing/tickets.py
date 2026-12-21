@@ -9,6 +9,7 @@ from ticketing.clock import Clock
 from ticketing.errors import AccessDeniedError, InvalidTicketError, InvalidTransitionError
 from ticketing.models import Priority, Status, Ticket
 from ticketing.store import TicketStore
+from ticketing.tags import validate_tags
 
 MAX_TITLE_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 5000
@@ -50,6 +51,7 @@ def create_ticket(
         parsed_priority = Priority(priority)
     except ValueError:
         raise InvalidTicketError(f"unknown priority: {priority!r}") from None
+    clean_tags = validate_tags(tags)
     store.get_team(team_id)
 
     ticket = store.add_ticket(
@@ -61,7 +63,7 @@ def create_ticket(
             status=Status.OPEN,
             team_id=team_id,
             created_at=clock.now(),
-            tags=sorted({tag.strip().lower() for tag in tags if tag.strip()}),
+            tags=clean_tags,
         )
     )
     log_action(store, ticket.id, "created", actor_id=actor_id, clock=clock)

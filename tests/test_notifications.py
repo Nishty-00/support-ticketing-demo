@@ -2,6 +2,7 @@ from ticketing.models import Status
 from ticketing.notifications import (
     assignment_notice,
     daily_digest,
+    escalation_notice,
     sla_warning,
     status_change_notice,
 )
@@ -45,3 +46,12 @@ def test_daily_digest(store, clock, org):
     assert note.subject == "Daily digest: 1 ticket(s)"
     assert f"- #{ticket.id} [URGENT] Site down (open)" in note.body
     assert "no active tickets" in daily_digest(org.agent, []).body
+
+
+def test_escalation_notice(store, clock, org):
+    ticket = urgent_ticket(store, clock, org)
+    clock.advance(hours=1, minutes=20)
+    note = escalation_notice(ticket, org.lead, clock.now())
+    assert note.recipient == "lena@example.com"
+    assert note.subject == f"Escalated: #{ticket.id} [URGENT] Site down"
+    assert "20 minute(s) past its deadline" in note.body
