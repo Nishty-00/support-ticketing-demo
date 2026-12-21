@@ -1,0 +1,80 @@
+from ticketing.audit import audit_trail
+from ticketing.models import Priority
+from ticketing.reports import (
+    agent_workload,
+    open_tickets_by_priority,
+    sla_breaches,
+    unassigned_tickets,
+)
+from ticketing.tickets import (
+    assign_ticket,
+    close_ticket,
+    create_ticket,
+    record_first_response,
+)
+
+
+def make(store, clock, org, priority, team=None):
+    return create_ticket(
+        store, clock, title=f"{priority} issue", description="details",
+        team_id=(team or org.support).id, priority=priority,
+    )
+
+
+def test_open_tickets_by_priority_counts_active_only(store, clock, org):
+    make(store, clock, org, "high")
+    make(store, clock, org, "high")
+    closed = make(store, clock, org, "low")
+    close_ticket(store, clock, closed.id)
+    counts = open_tickets_by_priority(store)
+    assert counts == {
+        Priority.LOW: 0, Priority.NORMAL: 0, Priority.HIGH: 2, Priority.URGENT: 0,
+    }
+
+
+def test_sla_breaches_lists_overdue_unanswered_tickets(store, clock, org):
+    urgent = make(store, clock, org, "urgent")
+    high = make(store, clock, org, "high")
+    answered = make(store, clock, org, "urgent")
+    make(store, clock, org, "normal")
+    record_first_response(store, clock, answered.id, org.agent.id)
+    clock.advance(hours=5)
+    assert sla_breaches(store, clock.now()) == [urgent, high]
+
+
+def test_sla_breaches_ignores_inactive_tickets(store, clock, org):
+    ticket = make(store, clock, org, "urgent")
+    close_ticket(store, clock, ticket.id)
+    clock.advance(hours=2)
+    assert sla_breaches(store, clock.now()) == []
+
+
+def test_sla_breaches_does_not_modify_tickets(store, clock, org):
+    ticket = make(store, clock, org, "urgent")
+    clock.advance(hours=3)
+    before = len(audit_trail(store, ticket.id))
+    assert sla_breaches(store, clock.now()) == [ticket]
+    assert ticket.escalated_at is None
+    assert ticket.assignee_id is None
+    assert len(audit_trail(store, ticket.id)) == before
+
+
+def test_agent_workload_includes_idle_agents(store, clock, org):
+    first = make(store, clock, org, "normal")
+    second = make(store, clock, org, "high")
+    done = make(store, clock, org, "low")
+    assign_ticket(store, clock, first.id, org.agent.id)
+    assign_ticket(store, clock, second.id, org.agent.id)
+    assign_ticket(store, clock, done.id, org.lead.id)
+    close_ticket(store, clock, done.id)
+    assert agent_workload(store) == {
+        org.lead.id: 0, org.agent.id: 2, org.billing_lead.id: 0, org.billing_agent.id: 0,
+    }
+
+
+def test_unassigned_tickets_highest_priority_first(store, clock, org):
+    low = make(store, clock, org, "low")
+    urgent = make(store, clock, org, "urgent")
+    assigned = make(store, clock, org, "high")
+    assign_ticket(store, clock, assigned.id, org.agent.id)
+    assert unassigned_tickets(store) == [urgent, low]
