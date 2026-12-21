@@ -27,6 +27,7 @@ Everything lives in memory, which keeps the code easy to read and test.
 | `ticketing/teams.py` | Team and agent registration |
 | `ticketing/reports.py` | Reporting queries |
 | `ticketing/notifications.py` | Message builders |
+| `ticketing/escalation.py` | Automatic escalation of overdue high/urgent tickets |
 
 All time-dependent functions accept a `Clock`, so tests use `FixedClock`
 to control time precisely.
