@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from ticketing.models import Priority, Ticket
-from ticketing.sla import is_sla_breached, sla_deadline
+from ticketing.sla import compute_sla_deadline, has_breached_sla
 from ticketing.store import TicketStore
 
 
@@ -26,8 +26,8 @@ def sla_breaches(store: TicketStore, now: datetime) -> list[Ticket]:
 
     Results are ordered by deadline (most overdue first), then by id.
     """
-    breached = store.list_tickets(lambda t: t.is_active and is_sla_breached(t, now))
-    return sorted(breached, key=lambda t: (sla_deadline(t), t.id))
+    breached = store.list_tickets(lambda t: t.is_active and has_breached_sla(t, now))
+    return sorted(breached, key=lambda t: (compute_sla_deadline(t), t.id))
 
 
 def agent_workload(store: TicketStore) -> dict[int, int]:
