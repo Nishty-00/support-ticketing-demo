@@ -6,6 +6,8 @@ breached tickets; acting on them is left to people.
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime
 
 from ticketing.models import Priority, Ticket
@@ -68,3 +70,30 @@ def unassigned_tickets(store: TicketStore) -> list[Ticket]:
     """Active tickets nobody is working on, highest priority first."""
     tickets = store.list_tickets(lambda t: t.is_active and t.assignee_id is None)
     return sorted(tickets, key=lambda t: (-t.priority.rank, t.created_at, t.id))
+
+
+@dataclass(frozen=True)
+class TagUsage:
+    """How often a tag is used across tickets."""
+
+    tag: str
+    active: int
+    total: int
+
+
+def tag_usage(store: TicketStore, *, limit: int | None = None) -> list[TagUsage]:
+    """Count tag usage across all tickets, most used first.
+
+    ``active`` counts open, in-progress and waiting tickets; ``total`` counts
+    every ticket. Ties are broken alphabetically. ``limit`` keeps only the
+    top N rows.
+    """
+    total: Counter[str] = Counter()
+    active: Counter[str] = Counter()
+    for ticket in store.list_tickets():
+        total.update(ticket.tags)
+        if ticket.is_active:
+            active.update(ticket.tags)
+    rows = [TagUsage(tag, active[tag], count) for tag, count in total.items()]
+    rows.sort(key=lambda row: (-row.total, -row.active, row.tag))
+    return rows if limit is None else rows[:limit]
