@@ -13,6 +13,8 @@ from ticketing.tickets import (
     create_ticket,
     record_first_response,
 )
+from ticketing.reports import sla_dashboard
+from ticketing.sla import sla_deadline
 
 
 def make(store, clock, org, priority, team=None):
@@ -101,6 +103,33 @@ def test_agent_workload_by_priority_ignores_resolved_and_closed(store, clock, or
     report = agent_workload_by_priority(store, org.support.id)
     assert report[org.lead.id][Priority.NORMAL] == 1
     assert report[org.lead.id][Priority.HIGH] == 0
+
+
+def test_agent_workload_by_priority_excludes_sla_breached_open_tickets(store, clock, org):
+    waiting = make(store, clock, org, "normal")
+    breached = make(store, clock, org, "urgent")
+    assign_ticket(store, clock, waiting.id, org.agent.id)
+    assign_ticket(store, clock, breached.id, org.agent.id)
+    clock.advance(hours=2)
+    report = agent_workload_by_priority(store, org.support.id)
+    assert report[org.agent.id][Priority.NORMAL] == 1
+    assert report[org.agent.id][Priority.URGENT] == 0
+
+
+def test_sla_dashboard_groups_breached_tickets_by_team(store, clock, org):
+    support = make(store, clock, org, "urgent")
+    billing = make(store, clock, org, "high", team=org.billing)
+    answered = make(store, clock, org, "urgent")
+    record_first_response(store, clock, answered.id, org.agent.id)
+    clock.advance(hours=5)
+    dashboard = sla_dashboard(store, clock.now())
+    assert set(dashboard) == {org.support.id, org.billing.id}
+    support_row = dashboard[org.support.id][0]
+    assert support_row["ticket"] == support
+    assert support_row["deadline"] == sla_deadline(support)
+    assert support_row["overdue"] == clock.now() - sla_deadline(support)
+    assert dashboard[org.billing.id][0]["ticket"] == billing
+    assert answered not in [row["ticket"] for rows in dashboard.values() for row in rows]
 
 
 def test_unassigned_tickets_highest_priority_first(store, clock, org):
