@@ -2,6 +2,7 @@ from ticketing.audit import audit_trail
 from ticketing.models import Priority
 from ticketing.reports import (
     agent_workload,
+    agent_workload_by_priority,
     open_tickets_by_priority,
     sla_breaches,
     unassigned_tickets,
@@ -70,6 +71,36 @@ def test_agent_workload_includes_idle_agents(store, clock, org):
     assert agent_workload(store) == {
         org.lead.id: 0, org.agent.id: 2, org.billing_lead.id: 0, org.billing_agent.id: 0,
     }
+
+
+def _zeros():
+    return {priority: 0 for priority in Priority}
+
+
+def test_agent_workload_by_priority_counts_open_tickets(store, clock, org):
+    high = make(store, clock, org, "high")
+    urgent = make(store, clock, org, "urgent")
+    other_team = make(store, clock, org, "low", team=org.billing)
+    assign_ticket(store, clock, high.id, org.agent.id)
+    assign_ticket(store, clock, urgent.id, org.agent.id)
+    assign_ticket(store, clock, other_team.id, org.billing_agent.id)
+    report = agent_workload_by_priority(store, org.support.id)
+    assert list(report) == [org.agent.id, org.lead.id]
+    assert report[org.agent.id][Priority.HIGH] == 1
+    assert report[org.agent.id][Priority.URGENT] == 1
+    assert report[org.lead.id] == _zeros()
+    assert org.billing_agent.id not in report
+
+
+def test_agent_workload_by_priority_ignores_resolved_and_closed(store, clock, org):
+    opened = make(store, clock, org, "normal")
+    closed = make(store, clock, org, "high")
+    assign_ticket(store, clock, opened.id, org.lead.id)
+    assign_ticket(store, clock, closed.id, org.lead.id)
+    close_ticket(store, clock, closed.id)
+    report = agent_workload_by_priority(store, org.support.id)
+    assert report[org.lead.id][Priority.NORMAL] == 1
+    assert report[org.lead.id][Priority.HIGH] == 0
 
 
 def test_unassigned_tickets_highest_priority_first(store, clock, org):
