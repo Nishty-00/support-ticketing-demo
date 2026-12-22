@@ -6,7 +6,7 @@ breached tickets; acting on them is left to people.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from ticketing.models import Priority, Ticket
 from ticketing.sla import is_sla_breached, sla_deadline
@@ -40,7 +40,7 @@ def sla_dashboard(store: TicketStore, now: datetime) -> dict[int, list[dict[str,
     grouped: dict[int, list[dict[str, object]]] = {}
     for ticket in store.list_tickets(lambda t: t.is_active and is_sla_breached(t, now)):
         deadline = sla_deadline(ticket)
-        overdue: timedelta = now - deadline
+        overdue = now - deadline
         grouped.setdefault(ticket.team_id, []).append(
             {"ticket": ticket, "deadline": deadline, "overdue": overdue}
         )

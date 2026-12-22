@@ -1,12 +1,10 @@
 from ticketing.audit import audit_trail
 from ticketing.models import Priority
-from ticketing.sla import sla_deadline
 from ticketing.reports import (
     agent_workload,
     agent_workload_by_priority,
     open_tickets_by_priority,
     sla_breaches,
-    sla_dashboard,
     unassigned_tickets,
 )
 from ticketing.tickets import (
@@ -15,6 +13,8 @@ from ticketing.tickets import (
     create_ticket,
     record_first_response,
 )
+from ticketing.reports import sla_dashboard
+from ticketing.sla import sla_deadline
 
 
 def make(store, clock, org, priority, team=None):
