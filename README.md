@@ -22,6 +22,7 @@ Everything lives in memory, which keeps the code easy to read and test.
 | `ticketing/store.py` | In-memory `TicketStore` |
 | `ticketing/clock.py` | `Clock` protocol, `SystemClock`, `FixedClock` |
 | `ticketing/sla.py` | SLA deadlines and breach checks |
+| `ticketing/config/sla_policy.py` | SLA target hours per priority |
 | `ticketing/tickets.py` | Create, assign, respond, change status, close |
 | `ticketing/audit.py` | `log_action` and `audit_trail` |
 | `ticketing/teams.py` | Team and agent registration |

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ticketing.models import Agent, Status, Ticket
-from ticketing.sla import sla_deadline, time_remaining
+from ticketing.sla import compute_sla_deadline, time_remaining
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ def assignment_notice(ticket: Ticket, agent: Agent) -> Notification:
         body=(
             f"Hi {agent.name},\n\n"
             f"Ticket {_ticket_ref(ticket)} has been assigned to you.\n"
-            f"First response due by {sla_deadline(ticket):%Y-%m-%d %H:%M %Z}."
+            f"First response due by {compute_sla_deadline(ticket):%Y-%m-%d %H:%M %Z}."
         ),
     )
 
