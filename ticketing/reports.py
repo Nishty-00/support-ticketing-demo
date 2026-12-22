@@ -39,6 +39,31 @@ def agent_workload(store: TicketStore) -> dict[int, int]:
     return workload
 
 
+def agent_workload_by_priority(store: TicketStore, team_id: int) -> dict[int, dict[Priority, int]]:
+    """Open-ticket counts per priority for each agent of ``team_id``.
+
+    Open means the ticket is not resolved or closed. Agents with no matching
+    tickets appear with zero counts. Agents are ordered by total open tickets,
+    highest first.
+    """
+    counts = {
+        agent.id: {priority: 0 for priority in Priority}
+        for agent in store.list_agents(lambda agent: agent.team_id == team_id)
+    }
+    for ticket in store.list_tickets(
+        lambda t: t.is_active and t.team_id == team_id and t.assignee_id is not None
+    ):
+        assert ticket.assignee_id is not None
+        if ticket.assignee_id in counts:
+            counts[ticket.assignee_id][ticket.priority] += 1
+    return dict(
+        sorted(
+            counts.items(),
+            key=lambda item: (-sum(item[1].values()), item[0]),
+        )
+    )
+
+
 def unassigned_tickets(store: TicketStore) -> list[Ticket]:
     """Active tickets nobody is working on, highest priority first."""
     tickets = store.list_tickets(lambda t: t.is_active and t.assignee_id is None)
